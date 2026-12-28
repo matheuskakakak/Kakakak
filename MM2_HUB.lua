@@ -187,7 +187,7 @@ logo.Parent = barra
 arredondar(logo, 14)
 texto(logo, "🔪", 15, Color3.new(1, 1, 1), true, true)
 
-local tituloTxt = texto(barra, "<b><font color=\"rgb(255,140,20)\">" .. NOME_HUB .. "</font></b> - [" .. "🌲" .. "] " .. nomeJogo, 14, TEXTO, false)
+local tituloTxt = texto(barra, "<b><font color=\"rgb(255,140,20)\">" .. NOME_HUB .. "</font></b> <font color=\"rgb(150,150,158)\" size=\"10\">" .. VERSAO .. "</font> - [" .. "🌲" .. "] " .. nomeJogo, 14, TEXTO, false)
 tituloTxt.RichText = true
 tituloTxt.Position = UDim2.fromOffset(44, 0)
 tituloTxt.Size = UDim2.new(1, -100, 1, 0)
@@ -462,6 +462,96 @@ local function criarBotao(pai, nome, dica, aoClicar)
 end
 
 ------------------------------------------------------------
+-- NOTIFICAÇÕES (toasts no canto, estilo de hub profissional)
+------------------------------------------------------------
+local pilhaToast = Instance.new("Frame")
+pilhaToast.AnchorPoint = Vector2.new(0, 1)
+pilhaToast.Position = UDim2.new(0, 16, 1, -16)
+pilhaToast.Size = UDim2.fromOffset(240, 0)
+pilhaToast.AutomaticSize = Enum.AutomaticSize.Y
+pilhaToast.BackgroundTransparency = 1
+pilhaToast.Parent = gui
+do
+	local l = Instance.new("UIListLayout")
+	l.VerticalAlignment = Enum.VerticalAlignment.Bottom
+	l.Padding = UDim.new(0, 6)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = pilhaToast
+end
+
+local function notificar(titulo, texto2, cor)
+	cor = cor or ACENTO
+	local f = Instance.new("Frame")
+	f.Size = UDim2.new(1, 0, 0, 0)
+	f.AutomaticSize = Enum.AutomaticSize.Y
+	f.BackgroundColor3 = FUNDO
+	f.BackgroundTransparency = 0.05
+	f.BorderSizePixel = 0
+	f.ClipsDescendants = true
+	f.LayoutOrder = math.floor(os.clock() * 1000) % 1000000
+	f.Parent = pilhaToast
+	arredondar(f, 8)
+	borda(f, cor, 0.2, 1.5)
+	local barraLat = Instance.new("Frame")
+	barraLat.Size = UDim2.new(0, 3, 1, 0)
+	barraLat.BackgroundColor3 = cor
+	barraLat.BorderSizePixel = 0
+	barraLat.Parent = f
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingTop = UDim.new(0, 7)
+	pad.PaddingBottom = UDim.new(0, 7)
+	pad.Parent = f
+	local lay = Instance.new("UIListLayout")
+	lay.SortOrder = Enum.SortOrder.LayoutOrder
+	lay.Padding = UDim.new(0, 1)
+	lay.Parent = f
+	local t1 = Instance.new("TextLabel")
+	t1.Size = UDim2.new(1, 0, 0, 16)
+	t1.BackgroundTransparency = 1
+	t1.Font = Enum.Font.GothamBold
+	t1.TextSize = 12
+	t1.TextColor3 = cor
+	t1.TextXAlignment = Enum.TextXAlignment.Left
+	t1.Text = titulo
+	t1.LayoutOrder = 1
+	t1.Parent = f
+	local t2 = Instance.new("TextLabel")
+	t2.Size = UDim2.new(1, 0, 0, 0)
+	t2.AutomaticSize = Enum.AutomaticSize.Y
+	t2.BackgroundTransparency = 1
+	t2.Font = Enum.Font.Gotham
+	t2.TextSize = 11
+	t2.TextColor3 = TEXTO
+	t2.TextXAlignment = Enum.TextXAlignment.Left
+	t2.TextWrapped = true
+	t2.Text = texto2
+	t2.LayoutOrder = 2
+	t2.Parent = f
+	f.BackgroundTransparency = 1
+	barraLat.BackgroundTransparency = 1
+	t1.TextTransparency = 1
+	t2.TextTransparency = 1
+	local stroke = f:FindFirstChildOfClass("UIStroke")
+	if stroke then stroke.Transparency = 1 end
+	TweenService:Create(f, TweenInfo.new(0.18), { BackgroundTransparency = 0.05 }):Play()
+	TweenService:Create(barraLat, TweenInfo.new(0.18), { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(t1, TweenInfo.new(0.18), { TextTransparency = 0 }):Play()
+	TweenService:Create(t2, TweenInfo.new(0.18), { TextTransparency = 0 }):Play()
+	if stroke then TweenService:Create(stroke, TweenInfo.new(0.18), { Transparency = 0.2 }):Play() end
+	task.delay(3.2, function()
+		if not f.Parent then return end
+		TweenService:Create(f, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(t1, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+		TweenService:Create(t2, TweenInfo.new(0.25), { TextTransparency = 1 }):Play()
+		if stroke then TweenService:Create(stroke, TweenInfo.new(0.25), { Transparency = 1 }):Play() end
+		task.wait(0.25)
+		if f.Parent then f:Destroy() end
+	end)
+end
+
+------------------------------------------------------------
 -- ABAS
 ------------------------------------------------------------
 local paginas, subs, abasInfo = {}, {}, {}
@@ -619,15 +709,20 @@ local function listarFerramentas()
 end
 
 ------------------------------------------------------------
--- FARM (moedas e eventos)
+-- FARM (moedas, eventos e presentes de Natal)
 ------------------------------------------------------------
 local S = {
-	farmMoeda = false, farmEvento = false, farmVel = 10,
+	farmMoeda = false, farmEvento = false, farmNatal = false, farmVel = 20,
 	autoMatarSheriff = false, auraMurderer = false, auraRaio = 14, delayAtaque = 15,
 	autoMatarMurderer = false, autoAtirarMurderer = false, delayTiro = 15,
 	espCham = false, espNome = true, espDist = 600,
+	humanizado = true, variz = 20, pausaChance = 10,
 }
 local trabalhando = {}
+local contagem = { moeda = 0, evento = 0, natal = 0 }
+local setContagem = function() end
+
+local PAL_NATAL = { "gift", "present", "natal", "christmas", "noel", "neve", "snow", "candy", "stocking", "bauble", "ornament", "presente" }
 
 local function achaMoedas(pal)
 	local achados = {}
@@ -645,10 +740,51 @@ local function achaMoedas(pal)
 	return achados
 end
 
+-- Voa até o alvo em vez de teletransportar: aproximação suave, com leve flutuação e
+-- pequenas variações de velocidade para não parecer um movimento robótico perfeito.
+local voando = 0
+local function voarAte(destino, aoChegar)
+	voando = voando + 1
+	local meu = voando
+	task.spawn(function()
+		local char = meuJogador.Character
+		if not char then return end
+		local original = {}
+		for _, p in ipairs(char:GetDescendants()) do
+			if p:IsA("BasePart") and p.CanCollide then
+				original[p] = true
+				p.CanCollide = false
+			end
+		end
+		local t0 = tick()
+		while voando == meu and ativo do
+			local root = char:FindFirstChild("HumanoidRootPart")
+			if not root then break end
+			local d = destino - root.Position
+			if d.Magnitude < 2.5 then break end
+			local dt = RunService.Heartbeat:Wait()
+			local vel = S.farmVel
+			if S.humanizado then
+				vel = vel * (1 + (math.random() * 2 - 1) * (S.variz / 100))
+			end
+			local passo = math.min(d.Magnitude, vel * dt)
+			local bob = S.humanizado and math.sin((tick() - t0) * 6) * 0.35 or 0
+			root.CFrame = CFrame.new(root.Position + d.Unit * passo + Vector3.new(0, bob * dt, 0))
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+		for p in pairs(original) do
+			if p.Parent then p.CanCollide = true end
+		end
+		if voando == meu and aoChegar then aoChegar() end
+	end)
+end
+local function pararVoo() voando = voando + 1 end
+
 local function farmLoop(chave, pegarPalavras, nomeStatus)
 	local id = (trabalhando[chave] or 0) + 1
 	trabalhando[chave] = id
 	task.spawn(function()
+		notificar("Farm", nomeStatus .. " ativado", ACENTO)
 		while trabalhando[chave] == id and ativo do
 			local root = meuRoot()
 			if not root then task.wait(1) continue end
@@ -662,11 +798,25 @@ local function farmLoop(chave, pegarPalavras, nomeStatus)
 				end)
 				for _, parte in ipairs(alvos) do
 					if trabalhando[chave] ~= id then break end
-					root = meuRoot()
-					if not root then break end
-					root.CFrame = CFrame.new(parte.Position)
-					status("Farm", nomeStatus .. ": coletando...")
-					task.wait(1 / S.farmVel)
+					if not (parte and parte.Parent) then continue end
+					local chegou = false
+					status("Farm", nomeStatus .. ": indo flutuando até o item...")
+					voarAte(parte.Position + Vector3.new(0, 1, 0), function() chegou = true end)
+					local t0 = tick()
+					while trabalhando[chave] == id and not chegou and tick() - t0 < 12 do task.wait(0.1) end
+					if trabalhando[chave] ~= id then break end
+					contagem[chave] = (contagem[chave] or 0) + 1
+					setContagem()
+					status("Farm", nomeStatus .. ": " .. contagem[chave] .. " coletado(s)")
+					if contagem[chave] % 5 == 0 then
+						notificar("Farm", nomeStatus .. ": " .. contagem[chave] .. " coletados até agora", ACENTO)
+					end
+					-- pequena pausa humana depois de pegar o item, como alguém realmente faria
+					local espera = 1 / math.max(S.farmVel / 8, 1)
+					if S.humanizado and math.random(1, 100) <= S.pausaChance then
+						espera = espera + math.random(500, 1400) / 1000
+					end
+					task.wait(espera)
 				end
 			end
 		end
@@ -848,7 +998,7 @@ end)
 ------------------------------------------------------------
 -- PÁGINAS
 ------------------------------------------------------------
-local pFarm = novaPagina("Farm", "Colete moedas e itens de evento sozinho")
+local pFarm = novaPagina("Farm", "Colete moedas, eventos e o evento de Natal sozinho")
 criarToggle(pFarm, "Farm Moeda", function(v)
 	S.farmMoeda = v
 	if v then
@@ -867,8 +1017,22 @@ criarToggle(pFarm, "Farm Evento", function(v)
 		status("Farm", "Farm Evento: desligado")
 	end
 end)
-criarSlider(pFarm, "Velocidade do farm", 1, 30, S.farmVel, "/s", function(v) S.farmVel = v end)
-criarInfo(pFarm, "O farm anda até cada item sozinho. Se o mapa usar outro nome para as moedas, me avise o nome que aparece no Explorer.", 54)
+criarToggle(pFarm, "Farm Natal (presentes)", function(v)
+	S.farmNatal = v
+	if v then
+		farmLoop("natal", PAL_NATAL, "Farm Natal")
+	else
+		trabalhando.natal = (trabalhando.natal or 0) + 1
+		status("Farm", "Farm Natal: desligado")
+	end
+end)
+criarSlider(pFarm, "Velocidade do voo", 8, 60, S.farmVel, " studs/s", function(v) S.farmVel = v end)
+local infoContagem = criarInfo(pFarm, "Moedas: 0  |  Evento: 0  |  Natal: 0", 36)
+setContagem = function()
+	infoContagem(("Moedas: %d  |  Evento: %d  |  Natal: %d"):format(contagem.moeda, contagem.evento, contagem.natal))
+end
+setContagem()
+criarInfo(pFarm, "O personagem voa flutuando até cada item, em vez de teleportar, para parecer mais natural. Se o mapa usar outro nome para os itens, me avise o nome que aparece no Explorer.", 60)
 
 local pMurd = novaPagina("Murderer", "Funções para quando você for o Murderer")
 criarToggle(pMurd, "Auto Matar Sheriff", function(v)
@@ -920,6 +1084,16 @@ criarToggle(pEsp, "ESP Chams", function(v) S.espCham = v end)
 criarToggle(pEsp, "Mostrar nome e distância", function(v) S.espNome = v end, true)
 criarSlider(pEsp, "Distância máxima", 50, 2000, S.espDist, "", function(v) S.espDist = v end)
 criarInfo(pEsp, "Vermelho = Murderer | Azul = Sheriff. O ESP usa o Team do jogador: se o papel não aparecer, o jogo pode estar escondendo isso até a faca aparecer.", 54)
+
+local pAnti = novaPagina("Anti Ban", "Deixa o farm e o combate mais discretos")
+criarToggle(pAnti, "Movimento humanizado", function(v)
+	S.humanizado = v
+	status("Anti Ban", v and "Voo com variação de velocidade e pausas" or "Voo em velocidade constante")
+end, true)
+criarSlider(pAnti, "Variação de velocidade", 0, 50, S.variz, "%", function(v) S.variz = v end)
+criarSlider(pAnti, "Chance de pausa ao coletar", 0, 50, S.pausaChance, "%", function(v) S.pausaChance = v end)
+criarInfo(pAnti, "Os nomes das telas do hub mudam a cada vez que você o roda, para não aparecer sempre igual no Explorer.", 48)
+criarInfo(pAnti, "Nada aqui garante que você não será banido: cada jogo tem seu próprio anti-cheat e pode detectar de formas diferentes. Use por sua conta e risco.", 62)
 
 local pDebug = novaPagina("Ajuda", "Ferramentas de calibragem")
 criarBotao(pDebug, "Listar minhas ferramentas", "copiar", function()
