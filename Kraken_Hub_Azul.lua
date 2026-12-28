@@ -1,0 +1,572 @@
+-- Kraken Hub | Interface mobile
+-- Visual inspirado no TinyHub (azul + cinza)
+-- Créditos: kikobots | Discord: https://discord.gg/hC9sUpvfB
+-- Funciona como LocalScript ou via loadstring(game:HttpGet("LINK_RAW"))()
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
+
+local meuJogador = Players.LocalPlayer
+local playerGui = meuJogador:WaitForChild("PlayerGui")
+
+------------------------------------------------------------
+-- CONFIG
+------------------------------------------------------------
+local NOME_HUB = "KRAKEN HUB"
+local DEV = "kikobots"
+local DISCORD = "https://discord.gg/hC9sUpvfB"
+local LARG, ALT = 480, 300
+
+local ACENTO = Color3.fromRGB(35, 145, 255)
+local ACENTO_ESC = Color3.fromRGB(15, 48, 85)
+local FUNDO = Color3.fromRGB(35, 38, 45)
+local LINHA_BG = Color3.fromRGB(26, 29, 35)
+local BORDA = Color3.fromRGB(52, 65, 80)
+local TRILHO_OFF = Color3.fromRGB(44, 44, 48)
+local TEXTO = Color3.fromRGB(240, 240, 242)
+local MUTE = Color3.fromRGB(150, 150, 158)
+local COR_MURDERER = Color3.fromRGB(230, 40, 50)
+local COR_SHERIFF = Color3.fromRGB(60, 150, 255)
+
+-- fecha a versão anterior se rodar duas vezes
+local ambiente = _G
+if ambiente.MM2_HUB_UNLOAD then pcall(ambiente.MM2_HUB_UNLOAD) end
+
+------------------------------------------------------------
+-- BASE
+------------------------------------------------------------
+local ativo = true
+local ligacoes, aoDescarregar = {}, {}
+local function conectar(sinal, fn)
+	local c = sinal:Connect(fn)
+	table.insert(ligacoes, c)
+	return c
+end
+
+local function arredondar(obj, raio)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, raio)
+	c.Parent = obj
+end
+local function borda(obj, cor, transp, esp)
+	local s = Instance.new("UIStroke")
+	s.Color = cor
+	s.Thickness = esp or 1
+	s.Transparency = transp or 0
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = obj
+	return s
+end
+local function texto(pai, txt, tam, cor, bold, centro)
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.new(1, 0, 1, 0)
+	t.Text = txt
+	t.TextSize = tam
+	t.TextColor3 = cor
+	t.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+	t.TextXAlignment = centro and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+	t.Parent = pai
+	return t
+end
+
+local bloqueioArrasto = false
+local function arrastar(alca, alvo, aoTocar)
+	alca.Active = true
+	local arrastando, inicio, posInicial, moveu = false, nil, nil, false
+	alca.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			arrastando, moveu = true, false
+			inicio = input.Position
+			posInicial = alvo.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					arrastando = false
+					if not moveu and aoTocar then aoTocar() end
+				end
+			end)
+		end
+	end)
+	conectar(UserInputService.InputChanged, function(input)
+		if arrastando and (input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch) then
+			local d = input.Position - inicio
+			if d.Magnitude > 6 then moveu = true end
+			if moveu and not bloqueioArrasto then
+				alvo.Position = UDim2.new(
+					posInicial.X.Scale, posInicial.X.Offset + d.X,
+					posInicial.Y.Scale, posInicial.Y.Offset + d.Y
+				)
+			end
+		end
+	end)
+end
+
+local function copiarTexto(t)
+	local c = setclipboard or toclipboard
+	if c then pcall(c, t) return true end
+	return false
+end
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "MM2_HUB"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 10
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+local overlay = Instance.new("ScreenGui")
+overlay.Name = "MM2_HUB_OVERLAY"
+overlay.ResetOnSpawn = false
+overlay.IgnoreGuiInset = true
+overlay.DisplayOrder = 0
+overlay.Parent = playerGui
+
+local function descarregar()
+	ativo = false
+	for _, c in ipairs(ligacoes) do pcall(function() c:Disconnect() end) end
+	pcall(function() RunService:UnbindFromRenderStep("MM2_HUB_LOOP") end)
+	for _, f in ipairs(aoDescarregar) do pcall(f) end
+	pcall(function() gui:Destroy() end)
+	pcall(function() overlay:Destroy() end)
+end
+ambiente.MM2_HUB_UNLOAD = descarregar
+
+------------------------------------------------------------
+-- NOME DO JOGO (igual ao "TinyHub - [ícone] Nome do jogo")
+------------------------------------------------------------
+local nomeJogo = "Murder Mystery 2"
+pcall(function()
+	local info = MarketplaceService:GetProductInfo(game.PlaceId)
+	if info and info.Name then nomeJogo = info.Name end
+end)
+
+------------------------------------------------------------
+-- JANELA
+------------------------------------------------------------
+local janela = Instance.new("Frame")
+janela.AnchorPoint = Vector2.new(0.5, 0.5)
+janela.Position = UDim2.fromScale(0.5, 0.5)
+janela.Size = UDim2.fromOffset(LARG, ALT)
+janela.BackgroundColor3 = FUNDO
+janela.BackgroundTransparency = 0.25
+janela.BorderSizePixel = 0
+janela.Parent = gui
+arredondar(janela, 12)
+borda(janela, ACENTO, 0.35, 1.5)
+arrastar(janela, janela)
+
+local escalaUI = Instance.new("UIScale")
+escalaUI.Parent = janela
+local function ajustarEscala()
+	local cam = workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(800, 400)
+	escalaUI.Scale = math.clamp(math.min((vp.X - 20) / LARG, (vp.Y - 20) / ALT), 0.45, 1)
+end
+ajustarEscala()
+if workspace.CurrentCamera then
+	conectar(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), ajustarEscala)
+end
+
+local barra = Instance.new("Frame")
+barra.Size = UDim2.new(1, 0, 0, 40)
+barra.BackgroundTransparency = 1
+barra.Parent = janela
+arrastar(barra, janela)
+
+local logo = Instance.new("Frame")
+logo.Size = UDim2.fromOffset(28, 28)
+logo.Position = UDim2.fromOffset(8, 6)
+logo.BackgroundColor3 = ACENTO
+logo.BorderSizePixel = 0
+logo.Parent = barra
+arredondar(logo, 14)
+texto(logo, "🐙", 15, Color3.new(1, 1, 1), true, true)
+
+local tituloTxt = texto(barra, "<b><font color=\"rgb(35,145,255)\">" .. NOME_HUB .. "</font></b> - [" .. "🐙" .. "] " .. nomeJogo, 14, TEXTO, false)
+tituloTxt.RichText = true
+tituloTxt.Position = UDim2.fromOffset(44, 0)
+tituloTxt.Size = UDim2.new(1, -100, 1, 0)
+tituloTxt.TextTruncate = Enum.TextTruncate.AtEnd
+
+local btnFechar = Instance.new("TextButton")
+btnFechar.Size = UDim2.fromOffset(30, 30)
+btnFechar.Position = UDim2.new(1, -38, 0, 5)
+btnFechar.BackgroundColor3 = LINHA_BG
+btnFechar.BorderSizePixel = 0
+btnFechar.Text = "✕"
+btnFechar.TextColor3 = TEXTO
+btnFechar.TextSize = 14
+btnFechar.Font = Enum.Font.GothamBold
+btnFechar.Parent = barra
+arredondar(btnFechar, 8)
+btnFechar.MouseButton1Click:Connect(function() janela.Visible = false end)
+
+local linhaTitulo = Instance.new("Frame")
+linhaTitulo.Size = UDim2.new(1, 0, 0, 1)
+linhaTitulo.Position = UDim2.fromOffset(0, 40)
+linhaTitulo.BorderSizePixel = 0
+linhaTitulo.BackgroundColor3 = BORDA
+linhaTitulo.Parent = janela
+
+local corpo = Instance.new("Frame")
+corpo.Size = UDim2.new(1, 0, 1, -41)
+corpo.Position = UDim2.fromOffset(0, 41)
+corpo.BackgroundTransparency = 1
+corpo.Parent = janela
+
+conectar(UserInputService.InputBegan, function(input, processado)
+	if not processado and input.KeyCode == Enum.KeyCode.RightShift then
+		janela.Visible = not janela.Visible
+	end
+end)
+
+-- lateral: busca + abas
+local lateral = Instance.new("Frame")
+lateral.Size = UDim2.new(0, 114, 1, -8)
+lateral.Position = UDim2.fromOffset(8, 4)
+lateral.BackgroundTransparency = 1
+lateral.Parent = corpo
+
+local busca = Instance.new("TextBox")
+busca.Size = UDim2.new(1, 0, 0, 28)
+busca.BackgroundColor3 = LINHA_BG
+busca.BorderSizePixel = 0
+busca.PlaceholderText = "Pesquisar..."
+busca.PlaceholderColor3 = MUTE
+busca.Text = ""
+busca.TextColor3 = TEXTO
+busca.TextSize = 11
+busca.Font = Enum.Font.Gotham
+busca.TextXAlignment = Enum.TextXAlignment.Left
+busca.ClearTextOnFocus = false
+busca.Parent = lateral
+arredondar(busca, 8)
+borda(busca, BORDA, 0.3)
+do
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft = UDim.new(0, 8)
+	p.Parent = busca
+end
+
+local listaAbas = Instance.new("Frame")
+listaAbas.Position = UDim2.fromOffset(0, 34)
+listaAbas.Size = UDim2.new(1, 0, 1, -34)
+listaAbas.BackgroundTransparency = 1
+listaAbas.Parent = lateral
+do
+	local l = Instance.new("UIListLayout")
+	l.Padding = UDim.new(0, 4)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = listaAbas
+end
+
+local conteudo = Instance.new("Frame")
+conteudo.Size = UDim2.new(1, -136, 1, -8)
+conteudo.Position = UDim2.fromOffset(128, 4)
+conteudo.BackgroundTransparency = 1
+conteudo.Parent = corpo
+
+------------------------------------------------------------
+-- COMPONENTES
+------------------------------------------------------------
+local ordens = {}
+local function proximo(pai)
+	ordens[pai] = (ordens[pai] or 0) + 1
+	return ordens[pai]
+end
+
+local function linha(pai, alt)
+	local f = Instance.new("Frame")
+	f.Size = UDim2.new(1, -8, 0, alt or 36)
+	f.BackgroundColor3 = LINHA_BG
+	f.BorderSizePixel = 0
+	f.LayoutOrder = proximo(pai)
+	f.Parent = pai
+	arredondar(f, 8)
+	borda(f, BORDA, 0.3)
+	return f
+end
+
+local function rotulo(f, txt, reservado)
+	local l = texto(f, txt, 13, TEXTO, false)
+	l.Position = UDim2.fromOffset(12, 0)
+	l.Size = UDim2.new(1, -(reservado or 66), 1, 0)
+	l.TextTruncate = Enum.TextTruncate.AtEnd
+	return l
+end
+
+local function criarCabecalho(pai, txt)
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.new(1, -8, 0, 18)
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.GothamBold
+	l.TextSize = 10
+	l.TextColor3 = ACENTO
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Text = txt
+	l.LayoutOrder = proximo(pai)
+	l.Parent = pai
+	return l
+end
+
+local function criarInfo(pai, txt, alt)
+	local f = linha(pai, alt or 36)
+	local l = texto(f, txt, 11, MUTE, false)
+	l.Position = UDim2.fromOffset(12, 0)
+	l.Size = UDim2.new(1, -24, 1, 0)
+	l.TextWrapped = true
+	return function(t) l.Text = t end
+end
+
+local function criarToggle(pai, nome, aoMudar, inicial)
+	local f = linha(pai, 36)
+	rotulo(f, nome, 66)
+	local trilho = Instance.new("Frame")
+	trilho.Size = UDim2.fromOffset(38, 19)
+	trilho.Position = UDim2.new(1, -48, 0.5, -9)
+	trilho.BackgroundColor3 = TRILHO_OFF
+	trilho.BorderSizePixel = 0
+	trilho.Parent = f
+	arredondar(trilho, 10)
+	local bolinha = Instance.new("Frame")
+	bolinha.Size = UDim2.fromOffset(13, 13)
+	bolinha.Position = UDim2.new(0, 3, 0.5, -6)
+	bolinha.BackgroundColor3 = Color3.new(1, 1, 1)
+	bolinha.BorderSizePixel = 0
+	bolinha.Parent = trilho
+	arredondar(bolinha, 7)
+	local clique = Instance.new("TextButton")
+	clique.Size = UDim2.new(1, 0, 1, 0)
+	clique.BackgroundTransparency = 1
+	clique.Text = ""
+	clique.Parent = f
+
+	local ligado = inicial == true
+	local function pintar(animar)
+		local alvoT = { BackgroundColor3 = ligado and ACENTO or TRILHO_OFF }
+		local alvoB = { Position = ligado and UDim2.new(0, 22, 0.5, -6) or UDim2.new(0, 3, 0.5, -6) }
+		if animar then
+			local info = TweenInfo.new(0.15)
+			TweenService:Create(trilho, info, alvoT):Play()
+			TweenService:Create(bolinha, info, alvoB):Play()
+		else
+			for k, v in pairs(alvoT) do trilho[k] = v end
+			for k, v in pairs(alvoB) do bolinha[k] = v end
+		end
+	end
+	pintar(false)
+	clique.MouseButton1Click:Connect(function()
+		ligado = not ligado
+		pintar(true)
+		if aoMudar then aoMudar(ligado) end
+	end)
+	return f
+end
+
+local function criarSlider(pai, nome, minimo, maximo, inicial, sufixo, aoMudar, passo)
+	passo = passo or 1
+	local f = linha(pai, 36)
+	rotulo(f, nome, 200).Size = UDim2.fromOffset(104, 36)
+	local valor = texto(f, "", 11, ACENTO, true)
+	valor.Position = UDim2.new(1, -52, 0, 0)
+	valor.Size = UDim2.fromOffset(42, 36)
+	valor.TextXAlignment = Enum.TextXAlignment.Right
+
+	local area = Instance.new("Frame")
+	area.Position = UDim2.fromOffset(114, 0)
+	area.Size = UDim2.new(1, -172, 1, 0)
+	area.BackgroundTransparency = 1
+	area.Active = true
+	area.Parent = f
+
+	local trilho = Instance.new("Frame")
+	trilho.Size = UDim2.new(1, 0, 0, 6)
+	trilho.Position = UDim2.new(0, 0, 0.5, -3)
+	trilho.BackgroundColor3 = TRILHO_OFF
+	trilho.BorderSizePixel = 0
+	trilho.Parent = area
+	arredondar(trilho, 3)
+	local preench = Instance.new("Frame")
+	preench.BackgroundColor3 = ACENTO
+	preench.BorderSizePixel = 0
+	preench.Parent = trilho
+	arredondar(preench, 3)
+	local bola = Instance.new("Frame")
+	bola.Size = UDim2.fromOffset(12, 12)
+	bola.AnchorPoint = Vector2.new(0.5, 0.5)
+	bola.BackgroundColor3 = Color3.new(1, 1, 1)
+	bola.BorderSizePixel = 0
+	bola.Parent = trilho
+	arredondar(bola, 6)
+
+	local function definir(v)
+		v = math.clamp(math.floor(v / passo + 0.5) * passo, minimo, maximo)
+		local rel = (v - minimo) / (maximo - minimo)
+		preench.Size = UDim2.new(rel, 0, 1, 0)
+		bola.Position = UDim2.new(rel, 0, 0.5, 0)
+		valor.Text = (passo < 1 and string.format("%.1f", v) or tostring(math.floor(v))) .. sufixo
+		if aoMudar then aoMudar(v) end
+	end
+	definir(inicial)
+
+	local usando = false
+	local function pelaPosicao(x)
+		local rel = math.clamp((x - trilho.AbsolutePosition.X) / math.max(trilho.AbsoluteSize.X, 1), 0, 1)
+		definir(minimo + rel * (maximo - minimo))
+	end
+	area.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			usando = true
+			bloqueioArrasto = true
+			pelaPosicao(input.Position.X)
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					usando = false
+					bloqueioArrasto = false
+				end
+			end)
+		end
+	end)
+	conectar(UserInputService.InputChanged, function(input)
+		if usando and (input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch) then
+			pelaPosicao(input.Position.X)
+		end
+	end)
+	return f
+end
+
+local function criarBotao(pai, nome, dica, aoClicar)
+	local f = linha(pai, 36)
+	rotulo(f, nome, 150)
+	local d = texto(f, dica or "", 10, MUTE, false)
+	d.Position = UDim2.new(1, -146, 0, 0)
+	d.Size = UDim2.fromOffset(114, 36)
+	d.TextXAlignment = Enum.TextXAlignment.Right
+	d.TextTruncate = Enum.TextTruncate.AtEnd
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, 0, 1, 0)
+	b.BackgroundTransparency = 1
+	b.Text = ""
+	b.Parent = f
+	b.MouseButton1Click:Connect(function()
+		if aoClicar then aoClicar() end
+	end)
+	return f, function(t) d.Text = t end
+end
+
+------------------------------------------------------------
+-- ABAS
+------------------------------------------------------------
+local paginas, subs, abasInfo = {}, {}, {}
+local function status(nome, msg)
+	if subs[nome] then subs[nome].Text = msg end
+end
+local function mostrarAba(nome)
+	for n, info in pairs(abasInfo) do
+		local on = (n == nome)
+		info.frame.BackgroundColor3 = on and ACENTO or LINHA_BG
+		info.frame.BackgroundTransparency = on and 0.75 or 1
+		info.barra.Visible = on
+		info.label.TextColor3 = on and TEXTO or MUTE
+		paginas[n].Visible = on
+	end
+end
+
+local contaAbas = 0
+local function novaPagina(nome, subTxt)
+	contaAbas = contaAbas + 1
+	local f = Instance.new("TextButton")
+	f.Size = UDim2.new(1, 0, 0, 32)
+	f.BackgroundColor3 = LINHA_BG
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.AutoButtonColor = false
+	f.Text = ""
+	f.LayoutOrder = contaAbas
+	f.Parent = listaAbas
+	arredondar(f, 7)
+	local barraSel = Instance.new("Frame")
+	barraSel.Size = UDim2.new(0, 3, 1, -12)
+	barraSel.Position = UDim2.fromOffset(0, 6)
+	barraSel.BorderSizePixel = 0
+	barraSel.BackgroundColor3 = ACENTO
+	barraSel.Visible = false
+	barraSel.Parent = f
+	arredondar(barraSel, 2)
+	local lb = texto(f, nome, 13, MUTE, true)
+	lb.Position = UDim2.fromOffset(12, 0)
+	lb.Size = UDim2.new(1, -16, 1, 0)
+	abasInfo[nome] = { frame = f, barra = barraSel, label = lb }
+	f.MouseButton1Click:Connect(function() mostrarAba(nome) end)
+
+	local raizPag = Instance.new("Frame")
+	raizPag.Size = UDim2.new(1, 0, 1, 0)
+	raizPag.BackgroundTransparency = 1
+	raizPag.Visible = false
+	raizPag.Parent = conteudo
+	paginas[nome] = raizPag
+
+	local sub = texto(raizPag, subTxt or "", 11, MUTE, false)
+	sub.Position = UDim2.fromOffset(6, 0)
+	sub.Size = UDim2.new(1, -8, 0, 16)
+	sub.TextTruncate = Enum.TextTruncate.AtEnd
+	subs[nome] = sub
+
+	local lista = Instance.new("ScrollingFrame")
+	lista.Position = UDim2.fromOffset(0, 20)
+	lista.Size = UDim2.new(1, 0, 1, -20)
+	lista.BackgroundTransparency = 1
+	lista.BorderSizePixel = 0
+	lista.ScrollBarThickness = 3
+	lista.ScrollBarImageColor3 = ACENTO
+	lista.CanvasSize = UDim2.new(0, 0, 0, 0)
+	lista.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	lista.ScrollingDirection = Enum.ScrollingDirection.Y
+	lista.Parent = raizPag
+	local l = Instance.new("UIListLayout")
+	l.Padding = UDim.new(0, 5)
+	l.SortOrder = Enum.SortOrder.LayoutOrder
+	l.Parent = lista
+	return lista
+end
+
+busca:GetPropertyChangedSignal("Text"):Connect(function()
+	local q = busca.Text:lower()
+	for nome, info in pairs(abasInfo) do
+		info.frame.Visible = (q == "" or nome:lower():find(q, 1, true) ~= nil)
+	end
+end)
+
+------------------------------------------------------------
+-- AJUDANTES DO JOGO (papéis, personagem, ferramenta)
+------------------------------------------------------------
+local pFarm = novaPagina("Farm", "Coleta de moedas")
+criarInfo(pFarm, "Colete moedas manualmente durante a partida.", 54)
+local pMurd = novaPagina("Murderer", "Informacoes da partida")
+criarInfo(pMurd, "Use os controles normais do jogo.", 36)
+local pSher = novaPagina("Sheriff", "Informacoes da partida")
+criarInfo(pSher, "Use os controles normais do jogo.", 36)
+local pDebug = novaPagina("Ajuda", "Kraken Hub")
+criarInfo(pDebug, "Interface mobile - tema azul", 36)
+mostrarAba("Farm")
+
+------------------------------------------------------------
+-- BOTÃO FLUTUANTE (abre/fecha, arrasta)
+------------------------------------------------------------
+local botao = Instance.new("Frame")
+botao.Size = UDim2.fromOffset(52, 52)
+botao.Position = UDim2.new(0, 40, 0.5, -26)
+botao.BackgroundColor3 = ACENTO
+botao.BorderSizePixel = 0
+botao.Parent = gui
+arredondar(botao, 26)
+borda(botao, Color3.new(0, 0, 0), 0.3, 2)
+texto(botao, "🐙", 24, Color3.new(1, 1, 1), true, true)
+arrastar(botao, botao, function() janela.Visible = not janela.Visible end)
